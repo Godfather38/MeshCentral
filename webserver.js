@@ -3574,6 +3574,7 @@ module.exports.CreateWebServer = function (parent, db, args, certificates, doneF
                     pluginHandler: (parent.pluginHandler == null) ? 'null' : parent.pluginHandler.prepExports(),
                     webRelayPort: ((args.relaydns != null) ? ((typeof args.aliasport == 'number') ? args.aliasport : args.port) : ((parent.webrelayserver != null) ? ((typeof args.relayaliasport == 'number') ? args.relayaliasport : parent.webrelayserver.port) : 0)),
                     webRelayDns: ((args.relaydns != null) ? args.relaydns[0] : ''),
+                    highMotionDesktop: Buffer.from(JSON.stringify((domain.highmotiondesktop && domain.highmotiondesktop._enabled && domain.highmotiondesktop.owner === user._id) ? { nodeIds: domain.highmotiondesktop.nodeids } : null), 'utf8').toString('base64'),
                     hidePowerTimeline: (domain.hidepowertimeline ? 'true' : 'false'),
                     showNotesPanel: (domain.shownotespanel ? 'true' : 'false'),
                     userSessionsSort: (domain.usersessionssort ? domain.usersessionssort : 'SessionId'),
@@ -7767,6 +7768,21 @@ module.exports.CreateWebServer = function (parent, db, args, certificates, doneF
                 obj.app.post(url + 'uploadmeshcorefile.ashx', obj.bodyParser.urlencoded({ extended: false }), handleUploadMeshCoreFile);
                 obj.app.post(url + 'oneclickrecovery.ashx', obj.bodyParser.urlencoded({ extended: false }), handleOneClickRecoveryFile);
                 obj.app.get(url + 'userfiles/*', handleDownloadUserFiles);
+
+                if (domain.highmotiondesktop && domain.id === '') {
+                    domain.highmotiondesktop._enabled = require('./highmotion.js').install(obj.app, obj, domain, function (req, owner, nodeid, done) {
+                        const session = req.session;
+                        if (!session || session.userid !== owner || !session.x || obj.destroyedSessions[owner + '/' + session.x] != null ||
+                            (session.ip && req.clientIp && !checkCookieIp(session.ip, req.clientIp)) || !isUserIpAddressAllowed(req, domain) ||
+                            !obj.CheckWebServerOriginName(domain, req)) { done(false); return; }
+                        const user = obj.users[owner];
+                        if (!user || user.siteadmin !== 0xFFFFFFFF || obj.force2factorPending(domain, user, req) || domain.loginkey || domain.userconsentflags || domain.sessionrecording) { done(false); return; }
+                        obj.GetNodeWithRights(domain, user, nodeid, function (node, rights, visible) {
+                            const mesh = node && obj.meshes[node.meshid];
+                            done(!!(node && visible && mesh && !node.consent && !mesh.consent && (rights === 0xFFFFFFFF || ((rights & 8) && !(rights & 256) && !(rights & 4096)))));
+                        });
+                    });
+                }
                 obj.app.ws(url + 'echo.ashx', handleEchoWebSocket);
                 obj.app.ws(url + '2fahold.ashx', handle2faHoldWebSocket);
                 obj.app.ws(url + 'apf.ashx', function (ws, req) { obj.parent.mpsserver.onWebSocketConnection(ws, req); })

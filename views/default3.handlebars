@@ -1147,6 +1147,7 @@
                                 onkeydown="return false" style="display:none;margin-right:4px" />
                             <div class="btn-group dropdown-center me-1" id=connectbutton1span>
                                 <button type="button" class="btn btn-success btn-sm" id=connectbutton1 title="Connect using MeshAgent remote desktop" onclick=connectDesktop(event,3) onkeypress="return false" onkeydown="return false" disabled="disabled">Connect</button>
+                                <button type="button" class="btn btn-outline-primary btn-sm" id="highMotionButton" title="Open the independently installed game-streaming service" onclick="connectHighMotion()" style="display:none">High Motion</button>
                                 <button type="button" class="btn btn-success btn-sm dropdown-toggle dropdown-toggle-split" id=connectbutton1d data-bs-toggle="dropdown" aria-expanded="false">
                                     <span class="visually-hidden">Toggle Dropdown</span>
                                 </button>
@@ -2416,6 +2417,7 @@
         var features3 = parseInt('{{{features3}}}');
         var sessionTime = parseInt('{{{sessiontime}}}');
         var webRelayPort = parseInt('{{{webRelayPort}}}');
+        var highMotionDesktop = JSON.parse(atob('{{{highMotionDesktop}}}' || 'bnVsbA=='));
         var webRelayDns = '{{{webRelayDns}}}';
         var hidePowerTimeline = '{{{hidePowerTimeline}}}';
         var showNotesPanel = '{{{showNotesPanel}}}';
@@ -11094,7 +11096,35 @@
         }
 
         // Show and enable the right buttons
+        var highMotionFrame = null, highMotionNode = null;
+        function canConnectHighMotion() {
+            if (!highMotionDesktop || !currentNode || !currentNode.agent || highMotionDesktop.nodeIds.indexOf(currentNode._id) < 0) return false;
+            var rights = GetNodeRights(currentNode), mesh = meshes[currentNode.meshid];
+            return !!(mesh && !mesh.consent && !currentNode.consent && !(features2 & 0x2000) && (currentNode.conn & 1) && (rights == 0xFFFFFFFF || ((rights & 8) && !(rights & 256) && !(rights & 4096))));
+        }
+        function closeHighMotion() {
+            if (highMotionFrame) { highMotionFrame.remove(); highMotionFrame = null; highMotionNode = null; }
+            var button = Q('highMotionButton');
+            if (button) { if (button.tagName === 'BUTTON') button.textContent = 'High Motion'; else button.value = 'High Motion'; }
+        }
+        function connectHighMotion() {
+            if (highMotionFrame) { closeHighMotion(); return; }
+            if (!canConnectHighMotion()) return;
+            var container = Q('deskarea3x');
+            if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
+            var frame = document.createElement('iframe');
+            frame.title = 'High Motion desktop'; frame.src = '/highmotion/';
+            frame.setAttribute('allow', 'fullscreen; gamepad; autoplay');
+            frame.allowFullscreen = true;
+            frame.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;z-index:20;background:#071827';
+            container.appendChild(frame); highMotionFrame = frame; highMotionNode = currentNode._id;
+            var button = Q('highMotionButton');
+            if (button.tagName === 'BUTTON') button.textContent = 'Close High Motion'; else button.value = 'Close High Motion';
+        }
+
         function updateDesktopButtons() {
+            if (highMotionFrame && (!canConnectHighMotion() || highMotionNode !== currentNode._id)) closeHighMotion();
+            QV('highMotionButton', !!highMotionFrame || (canConnectHighMotion() && (desktop == null || desktop.State == 0)));
             var deskState = 0;
             if (desktop != null) { deskState = desktop.State; }
             var rights = GetNodeRights(currentNode);
@@ -11227,6 +11257,7 @@
         }
 
         function connectDesktop(e, contype, tsid, consent) {
+            if (highMotionFrame) closeHighMotion();
             if (xxdialogMode) return;
             if ((e != null) && (e.shiftKey != false) && (contype == 3)) { contype = 1; } // If the shift key is not pressed, don't try to ask for session list.
             QV('p11DeskSessionSelector', false);
@@ -23635,6 +23666,7 @@
         }
 
         function go(x, event) {
+            if (x !== 11 && highMotionFrame) closeHighMotion();
             if (event && ((event.which == 3) || (event.button == 2))) return; // ignore right clicks as they are handled elsewhere
             // Remind the user to add two factor authentication
             if ((features & 0x00040000) && (count2factoraAuths() == 0) && (x > 2)) {

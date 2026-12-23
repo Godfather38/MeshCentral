@@ -1778,6 +1778,18 @@
               ]
             }
           },
+          "highMotionDesktop": {
+            "type": "object",
+            "description": "Optional co-located high-motion streamer embedded in Desktop, authenticated by MeshCentral. Disabled unless configured.",
+            "required": ["port", "nodeIds", "owner", "moonlightAccount", "headerName"],
+            "properties": {
+              "port": { "type": "integer", "minimum": 1, "maximum": 65535, "description": "Loopback HTTP port of Moonlight Web on the managed device." },
+              "nodeIds": { "type": "array", "items": { "type": "string" }, "description": "Exact device IDs whose owners have installed and paired the external streaming service." },
+              "owner": { "type": "string", "description": "Explicit MeshCentral administrator user ID authorized to stream." },
+              "moonlightAccount": { "type": "string", "description": "Existing local Moonlight account mapped to the authenticated MeshCentral owner." },
+              "headerName": { "type": "string", "description": "Secret, random trusted-proxy header name shared only with the loopback service." }
+            }
+          },
           "deviceMeshRouterLinks": {
             "type": "object",
             "properties": {
